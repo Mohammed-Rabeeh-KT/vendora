@@ -1,10 +1,15 @@
 import Product from "../models/Products.js";
 import { AppError } from "../middleware/errorMiddleware.js";
 
-// GET /api/products?category=Electronics&minPrice=100&maxPrice=5000&search=iphone
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const isValidImageSource = (value) =>
+  /^https?:\/\/.+/i.test(value) ||
+  /^data:image\/(png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(value);
+
+// GET /api/products?category=Electronics&minPrice=100&maxPrice=5000&search=iphone&page=1&limit=8
 export const getProducts = async (req, res, next) => {
   try {
-    const { category, minPrice, maxPrice, search } = req.query;
+    const { category, minPrice, maxPrice, search, page = 1, limit = 8 } = req.query;
 
     // Core rule: Sold products should NEVER appear in listings
     const filter = { isSold: false };
@@ -13,21 +18,53 @@ export const getProducts = async (req, res, next) => {
       filter.category = category;
     }
 
-    if (minPrice || maxPrice) {
-      filter.price = {};
-      if (minPrice) filter.price.$gte = Number(minPrice);
-      if (maxPrice) filter.price.$lte = Number(maxPrice);
+    if (minPrice !== undefined && minPrice !== "") {
+      const parsedMin = Number(minPrice);
+      if (Number.isNaN(parsedMin) || parsedMin < 0) {
+        return next(new AppError("minPrice must be a valid non-negative number", 400));
+      }
+      filter.price = { ...filter.price, $gte: parsedMin };
     }
 
-    if (search) {
-      filter.title = { $regex: search, $options: "i" };
+    if (maxPrice !== undefined && maxPrice !== "") {
+      const parsedMax = Number(maxPrice);
+      if (Number.isNaN(parsedMax) || parsedMax < 0) {
+        return next(new AppError("maxPrice must be a valid non-negative number", 400));
+      }
+      filter.price = { ...filter.price, $lte: parsedMax };
     }
+
+    if (search && search.trim()) {
+      const safePattern = escapeRegex(search.trim());
+      filter.$or = [
+        { title: { $regex: safePattern, $options: "i" } },
+        { description: { $regex: safePattern, $options: "i" } },
+      ];
+    }
+
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 8));
+
+    const total = await Product.countDocuments(filter);
+    const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
+    const currentPage = Math.min(parsedPage, totalPages);
+    const skip = (currentPage - 1) * parsedLimit;
 
     const products = await Product.find(filter)
       .populate("seller", "name email")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parsedLimit);
 
-    res.json(products);
+    res.json({
+      products,
+      pagination: {
+        page: currentPage,
+        limit: parsedLimit,
+        total,
+        totalPages,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -51,22 +88,27 @@ export const createProduct = async (req, res, next) => {
   try {
     const { title, description, price, category, imageUrl } = req.body;
 
-    if (!title || !description || !price || !category || !imageUrl) {
+    if (!title || !description || price === undefined || !category || !imageUrl) {
       return next(new AppError("All product fields are required", 400));
     }
-    if (Number(price) <= 0) {
+    if (Number.isNaN(Number(price)) || Number(price) <= 0) {
       return next(new AppError("Price must be a positive number", 400));
     }
     if (description.trim().length < 10) {
       return next(new AppError("Description must be at least 10 characters", 400));
     }
+    if (!isValidImageSource(imageUrl.trim())) {
+      return next(
+        new AppError("Image must be a valid http(s) URL or uploaded image", 400)
+      );
+    }
 
     const product = await Product.create({
-      title,
-      description,
+      title: title.trim(),
+      description: description.trim(),
       price: Number(price),
       category,
-      imageUrl,
+      imageUrl: imageUrl.trim(),
       seller: req.user.id,
     });
 
@@ -91,15 +133,23 @@ export const updateProduct = async (req, res, next) => {
     }
 
     const { title, description, price, category, imageUrl } = req.body;
-    if (price !== undefined && Number(price) <= 0) {
+    if (price !== undefined && (Number.isNaN(Number(price)) || Number(price) <= 0)) {
       return next(new AppError("Price must be a positive number", 400));
     }
+    if (description !== undefined && description.trim().length < 10) {
+      return next(new AppError("Description must be at least 10 characters", 400));
+    }
+    if (imageUrl !== undefined && !isValidImageSource(imageUrl.trim())) {
+      return next(
+        new AppError("Image must be a valid http(s) URL or uploaded image", 400)
+      );
+    }
 
-    product.title = title ?? product.title;
-    product.description = description ?? product.description;
+    product.title = title !== undefined ? title.trim() : product.title;
+    product.description = description !== undefined ? description.trim() : product.description;
     product.price = price !== undefined ? Number(price) : product.price;
     product.category = category ?? product.category;
-    product.imageUrl = imageUrl ?? product.imageUrl;
+    product.imageUrl = imageUrl !== undefined ? imageUrl.trim() : product.imageUrl;
 
     const updated = await product.save();
     const populated = await updated.populate("seller", "name email");

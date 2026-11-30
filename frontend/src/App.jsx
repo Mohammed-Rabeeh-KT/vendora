@@ -12,7 +12,13 @@ const Checkout = lazy(() => import("./pages/Checkout"));
 function App() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<div className="center-box">Loading Vendora...</div>}>
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm font-medium">
+            Loading Vendora...
+          </div>
+        }
+      >
         <Routes>
           <Route path="/" element={<Layout />}>
             <Route index element={<Products />} />

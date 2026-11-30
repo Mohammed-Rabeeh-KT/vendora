@@ -8,7 +8,7 @@ const productSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: ["Electronics", "Vehicles", "Furniture", "Fashion", "Books", "Other"],
+      enum: ["Electronics", "Vehicles", "Furniture", "Fashion", "Books", "Sports", "Other"],
     },
     imageUrl: { type: String, required: true },
     isSold: { type: Boolean, default: false },

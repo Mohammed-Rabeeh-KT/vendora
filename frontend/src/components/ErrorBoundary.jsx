@@ -6,7 +6,6 @@ class ErrorBoundary extends React.Component {
     this.state = { hasError: false, errorMessage: "" };
   }
 
-  // Update state so the next render shows the fallback UI
   static getDerivedStateFromError(error) {
     return { hasError: true, errorMessage: error.message };
   }
@@ -24,12 +23,22 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="center-box">
-          <h2>Something went wrong in Vendora</h2>
-          <p className="muted">{this.state.errorMessage}</p>
-          <button className="btn-primary" onClick={this.handleReset}>
-            Reload Marketplace
-          </button>
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm">
+            <h2 className="text-xl font-bold text-slate-900">
+              Something went wrong in Vendora
+            </h2>
+            <p className="text-sm text-slate-500 mt-2">
+              {this.state.errorMessage}
+            </p>
+            <button
+              type="button"
+              onClick={this.handleReset}
+              className="mt-6 px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition cursor-pointer"
+            >
+              Reload Marketplace
+            </button>
+          </div>
         </div>
       );
     }

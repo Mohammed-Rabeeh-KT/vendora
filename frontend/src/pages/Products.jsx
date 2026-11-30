@@ -1,12 +1,14 @@
-import React, { useEffect, useId, useCallback, useMemo } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   fetchProducts,
   setFilters,
   resetFilters,
+  setPage,
 } from '../features/products/productsSlice';
 import { addToCart } from '../features/cart/cartSlice';
 import ProductCard from '../components/ProductCard';
+import Pagination from '../components/Pagination';
 
 const CATEGORIES = [
   'All',
@@ -26,7 +28,7 @@ export default function Products() {
   const minPriceId = useId();
   const maxPriceId = useId();
 
-  const { items, loading, error, filters } = useSelector(
+  const { items, loading, error, filters, pagination } = useSelector(
     (state) => state.products
   );
   const { user } = useSelector((state) => state.auth);
@@ -35,58 +37,45 @@ export default function Products() {
   const currentUserId = user?._id || user?.id;
 
   useEffect(() => {
-    dispatch(fetchProducts(filters));
-  }, [dispatch, filters]);
+    const timer = setTimeout(() => {
+      dispatch(
+        fetchProducts({
+          ...filters,
+          page: pagination.page,
+          limit: pagination.limit,
+        })
+      );
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [dispatch, filters, pagination.page, pagination.limit]);
 
-  const handleFilterChange = useCallback(
-    (field, value) => {
-      dispatch(setFilters({ [field]: value }));
-    },
-    [dispatch]
-  );
+  const handleFilterChange = (field, value) => {
+    dispatch(setFilters({ [field]: value }));
+  };
 
-  const handleResetFilters = useCallback(() => {
+  const handleResetFilters = () => {
     dispatch(resetFilters());
-  }, [dispatch]);
+  };
 
-  const handleAddToCart = useCallback(
-    (product) => {
-      dispatch(addToCart(product));
-    },
-    [dispatch]
-  );
+  const handleAddToCart = (product) => {
+    dispatch(addToCart(product));
+  };
+
+  const handlePageChange = (nextPage) => {
+    dispatch(setPage(nextPage));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const cartProductIds = useMemo(
     () => new Set(cartItems.map((item) => item._id)),
     [cartItems]
   );
 
-  // Client-side safeguard ensuring sold items never render and local filters apply instantaneously
-  const visibleProducts = useMemo(() => {
-    return items.filter((product) => {
-      if (product.isSold) return false;
-      if (
-        filters.category &&
-        filters.category !== 'All' &&
-        product.category !== filters.category
-      ) {
-        return false;
-      }
-      if (filters.minPrice && Number(product.price) < Number(filters.minPrice)) {
-        return false;
-      }
-      if (filters.maxPrice && Number(product.price) > Number(filters.maxPrice)) {
-        return false;
-      }
-      if (filters.search?.trim()) {
-        const q = filters.search.trim().toLowerCase();
-        const matchTitle = product.title?.toLowerCase().includes(q);
-        const matchDesc = product.description?.toLowerCase().includes(q);
-        if (!matchTitle && !matchDesc) return false;
-      }
-      return true;
-    });
-  }, [items, filters]);
+  // Client-side safeguard ensuring sold items never render
+  const visibleProducts = useMemo(
+    () => items.filter((product) => !product.isSold),
+    [items]
+  );
 
   return (
     <section className="max-w-7xl mx-auto py-8 px-4">
@@ -98,7 +87,7 @@ export default function Products() {
           </p>
         </div>
         <span className="text-sm text-slate-600 font-medium">
-          {visibleProducts.length} item{visibleProducts.length === 1 ? '' : 's'} available
+          {pagination.total} item{pagination.total === 1 ? '' : 's'} available
         </span>
       </div>
 
@@ -216,17 +205,25 @@ export default function Products() {
 
       {/* Grid */}
       {!loading && !error && visibleProducts.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {visibleProducts.map((product) => (
-            <ProductCard
-              key={product._id}
-              product={product}
-              currentUserId={currentUserId}
-              isInCart={cartProductIds.has(product._id)}
-              onAddToCart={handleAddToCart}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {visibleProducts.map((product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+                currentUserId={currentUserId}
+                isInCart={cartProductIds.has(product._id)}
+                onAddToCart={handleAddToCart}
+              />
+            ))}
+          </div>
+
+          <Pagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            onPageChange={handlePageChange}
+          />
+        </>
       )}
     </section>
   );

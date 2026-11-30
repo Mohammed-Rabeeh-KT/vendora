@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 
 const FALLBACK_IMAGE =
@@ -12,7 +12,7 @@ const ProductCard = memo(function ProductCard({
 }) {
   const sellerId = product.seller?._id || product.seller;
   const isOwner = Boolean(currentUserId && sellerId && currentUserId === sellerId);
-  const imageSrc = product.image || product.imageUrl || FALLBACK_IMAGE;
+  const imageSrc = product.imageUrl || FALLBACK_IMAGE;
 
   return (
     <article className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between transition hover:shadow-md">
