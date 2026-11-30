@@ -1,6 +1,17 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { logout } from "../features/auth/authSlice";
 
 function Layout() {
+  const { user, token } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    dispatch(logout());
+    navigate("/login");
+  };
+
   return (
     <div className="app-shell">
       <header className="navbar">
@@ -14,14 +25,23 @@ function Layout() {
           </NavLink>
           <NavLink to="/sell">Sell Item</NavLink>
           <NavLink to="/cart">Cart</NavLink>
-          <NavLink to="/login" className="btn-outline">
-            Login
-          </NavLink>
+
+          {token && user ? (
+            <div className="nav-user">
+              <span className="user-badge">Hi, {user.name.split(" ")[0]}</span>
+              <button onClick={handleLogout} className="btn-outline">
+                Logout
+              </button>
+            </div>
+          ) : (
+            <NavLink to="/login" className="btn-primary">
+              Login
+            </NavLink>
+          )}
         </nav>
       </header>
 
       <main className="main-content">
-        {/* Child route component renders right here */}
         <Outlet />
       </main>
     </div>

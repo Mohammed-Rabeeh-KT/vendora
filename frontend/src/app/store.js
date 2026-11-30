@@ -1,9 +1,9 @@
 import { configureStore } from "@reduxjs/toolkit";
+import authReducer from "../features/auth/authSlice";
 
-// Slices will be added here in Chapters 4, 5, and 6
 export const store = configureStore({
   reducer: {
-    appInfo: (state = { name: "Vendora" }) => state,
+    auth: authReducer,
   },
-  devTools: true, // Enables Redux DevTools browser extension
+  devTools: true,
 });

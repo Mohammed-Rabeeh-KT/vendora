@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
+import ProtectedRoute from "./routes/ProtectedRoute";
 
-// Lazy-loaded pages for better performance
 const Products = lazy(() => import("./pages/Products"));
 const Login = lazy(() => import("./pages/Login"));
 const Sell = lazy(() => import("./pages/Sell"));
@@ -14,17 +14,38 @@ function App() {
     <BrowserRouter>
       <Suspense fallback={<div className="center-box">Loading Vendora...</div>}>
         <Routes>
-          {/* Nested Routes sharing the Navbar Layout */}
           <Route path="/" element={<Layout />}>
             <Route index element={<Products />} />
             <Route path="login" element={<Login />} />
-            <Route path="sell" element={<Sell />} />
-            <Route path="sell/:id" element={<Sell />} />
             <Route path="cart" element={<Cart />} />
-            <Route path="checkout" element={<Checkout />} />
+
+            {/* Protected Routes: Login Required */}
+            <Route
+              path="sell"
+              element={
+                <ProtectedRoute>
+                  <Sell />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="sell/:id"
+              element={
+                <ProtectedRoute>
+                  <Sell />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="checkout"
+              element={
+                <ProtectedRoute>
+                  <Checkout />
+                </ProtectedRoute>
+              }
+            />
           </Route>
 
-          {/* Catch-all fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
