@@ -6,10 +6,26 @@ const isValidImageSource = (value) =>
   /^https?:\/\/.+/i.test(value) ||
   /^data:image\/(png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i.test(value);
 
-// GET /api/products?category=Electronics&minPrice=100&maxPrice=5000&search=iphone&page=1&limit=8
+const SORT_OPTIONS = {
+  newest: { createdAt: -1 },
+  oldest: { createdAt: 1 },
+  price_asc: { price: 1, createdAt: -1 },
+  price_desc: { price: -1, createdAt: -1 },
+  title_asc: { title: 1 },
+};
+
+// GET /api/products?category=Electronics&minPrice=100&maxPrice=5000&search=iphone&sort=newest&page=1&limit=8
 export const getProducts = async (req, res, next) => {
   try {
-    const { category, minPrice, maxPrice, search, page = 1, limit = 8 } = req.query;
+    const {
+      category,
+      minPrice,
+      maxPrice,
+      search,
+      sort = "newest",
+      page = 1,
+      limit = 8,
+    } = req.query;
 
     // Core rule: Sold products should NEVER appear in listings
     const filter = { isSold: false };
@@ -50,9 +66,11 @@ export const getProducts = async (req, res, next) => {
     const currentPage = Math.min(parsedPage, totalPages);
     const skip = (currentPage - 1) * parsedLimit;
 
+    const sortQuery = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
+
     const products = await Product.find(filter)
       .populate("seller", "name email")
-      .sort({ createdAt: -1 })
+      .sort(sortQuery)
       .skip(skip)
       .limit(parsedLimit);
 
@@ -73,11 +91,108 @@ export const getProducts = async (req, res, next) => {
 // GET /api/products/:id
 export const getProductById = async (req, res, next) => {
   try {
-    const product = await Product.findById(req.params.id).populate("seller", "name email");
+    const product = await Product.findById(req.params.id)
+      .populate("seller", "name email")
+      .populate("buyer", "name email");
     if (!product) {
       return next(new AppError("Product not found", 404));
     }
     res.json(product);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/products/my-listings?page=1&limit=6&status=All (Protected)
+export const getMyListings = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 6, status = "All" } = req.query;
+    const baseFilter = { seller: req.user.id };
+    const filter = { ...baseFilter };
+
+    if (status === "Sold") {
+      filter.isSold = true;
+    } else if (status === "Available") {
+      filter.isSold = false;
+    }
+
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 6));
+
+    const [total, totalCount, soldCount] = await Promise.all([
+      Product.countDocuments(filter),
+      Product.countDocuments(baseFilter),
+      Product.countDocuments({ ...baseFilter, isSold: true }),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
+    const currentPage = Math.min(parsedPage, totalPages);
+    const skip = (currentPage - 1) * parsedLimit;
+
+    const products = await Product.find(filter)
+      .populate("seller", "name email")
+      .populate("buyer", "name email")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(parsedLimit);
+
+    res.json({
+      products,
+      pagination: {
+        page: currentPage,
+        limit: parsedLimit,
+        total,
+        totalPages,
+      },
+      summary: {
+        totalCount,
+        soldCount,
+        availableCount: totalCount - soldCount,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/products/my-orders?page=1&limit=6 (Protected)
+export const getMyOrders = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 6 } = req.query;
+    const filter = { buyer: req.user.id, isSold: true };
+
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 6));
+
+    const [total, allPrices] = await Promise.all([
+      Product.countDocuments(filter),
+      Product.find(filter).select("price"),
+    ]);
+    const totalSpent = allPrices.reduce((sum, item) => sum + Number(item.price), 0);
+
+    const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
+    const currentPage = Math.min(parsedPage, totalPages);
+    const skip = (currentPage - 1) * parsedLimit;
+
+    const products = await Product.find(filter)
+      .populate("seller", "name email")
+      .sort({ soldAt: -1, updatedAt: -1 })
+      .skip(skip)
+      .limit(parsedLimit);
+
+    res.json({
+      products,
+      pagination: {
+        page: currentPage,
+        limit: parsedLimit,
+        total,
+        totalPages,
+      },
+      summary: {
+        totalOrders: total,
+        totalSpent,
+      },
+    });
   } catch (error) {
     next(error);
   }

@@ -13,6 +13,8 @@ const productSchema = new mongoose.Schema(
     imageUrl: { type: String, required: true },
     isSold: { type: Boolean, default: false },
     seller: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    buyer: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    soldAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

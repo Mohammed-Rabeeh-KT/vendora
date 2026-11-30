@@ -1,18 +1,29 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import {
+  createSlice,
+  createAsyncThunk,
+  isPending,
+  isRejected,
+} from "@reduxjs/toolkit";
 import api from "../../api/axios";
 
-// Rehydrate auth state from localStorage on page reload
-const savedToken = localStorage.getItem("vendora_token");
-const savedUser = localStorage.getItem("vendora_user");
-
-const initialState = {
-  user: savedUser ? JSON.parse(savedUser) : null,
-  token: savedToken || null,
-  loading: false,
-  error: null,
+const loadSavedUser = () => {
+  try {
+    const raw = localStorage.getItem("vendora_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    localStorage.removeItem("vendora_user");
+    return null;
+  }
 };
 
-// Async Thunk: Login
+const initialState = {
+  user: loadSavedUser(),
+  token: localStorage.getItem("vendora_token") || null,
+  loading: false,
+  error: null,
+  successMessage: null,
+};
+
 export const loginUser = createAsyncThunk(
   "auth/login",
   async (credentials, { rejectWithValue }) => {
@@ -27,7 +38,22 @@ export const loginUser = createAsyncThunk(
   }
 );
 
-// Async Thunk: Register
+export const adminLoginUser = createAsyncThunk(
+  "auth/adminLogin",
+  async (credentials, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post("/admin/login", credentials);
+      localStorage.setItem("vendora_token", data.token);
+      localStorage.setItem("vendora_user", JSON.stringify(data.user));
+      return data;
+    } catch (err) {
+      return rejectWithValue(
+        err.response?.data?.message || "Admin login failed"
+      );
+    }
+  }
+);
+
 export const registerUser = createAsyncThunk(
   "auth/register",
   async (userData, { rejectWithValue }) => {
@@ -37,10 +63,39 @@ export const registerUser = createAsyncThunk(
       localStorage.setItem("vendora_user", JSON.stringify(data.user));
       return data;
     } catch (err) {
-      return rejectWithValue(err.response?.data?.message || "Registration failed");
+      return rejectWithValue(
+        err.response?.data?.message || "Registration failed"
+      );
     }
   }
 );
+
+export const updateProfile = createAsyncThunk(
+  "auth/updateProfile",
+  async (profileData, { rejectWithValue }) => {
+    try {
+      const { data } = await api.put("/auth/profile", profileData);
+      localStorage.setItem("vendora_token", data.token);
+      localStorage.setItem("vendora_user", JSON.stringify(data.user));
+      return data;
+    } catch (err) {
+      return rejectWithValue(
+        err.response?.data?.message || "Failed to update profile"
+      );
+    }
+  }
+);
+
+export const logoutUser = createAsyncThunk("auth/logoutUser", async () => {
+  try {
+    await api.post("/auth/logout");
+  } catch {
+    // Clear local session even if server request fails
+  } finally {
+    localStorage.removeItem("vendora_token");
+    localStorage.removeItem("vendora_user");
+  }
+});
 
 const authSlice = createSlice({
   name: "auth",
@@ -50,45 +105,80 @@ const authSlice = createSlice({
       state.user = null;
       state.token = null;
       state.error = null;
+      state.successMessage = null;
       localStorage.removeItem("vendora_token");
       localStorage.removeItem("vendora_user");
+    },
+    setCredentials: (state, action) => {
+      state.token = action.payload.token;
+      state.user = action.payload.user;
     },
     clearAuthError: (state) => {
       state.error = null;
     },
+    clearAuthSuccess: (state) => {
+      state.successMessage = null;
+    },
   },
   extraReducers: (builder) => {
     builder
-      // Login lifecycle
-      .addCase(loginUser.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload.user;
         state.token = action.payload.token;
+        state.successMessage =
+          action.payload.message || "Logged in successfully!";
       })
-      .addCase(loginUser.rejected, (state, action) => {
+      .addCase(adminLoginUser.fulfilled, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
-      })
-      // Register lifecycle
-      .addCase(registerUser.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+        state.successMessage =
+          action.payload.message || "Welcome to Admin Portal!";
       })
       .addCase(registerUser.fulfilled, (state, action) => {
         state.loading = false;
         state.user = action.payload.user;
         state.token = action.payload.token;
+        state.successMessage =
+          action.payload.message || "Account created successfully!";
       })
-      .addCase(registerUser.rejected, (state, action) => {
+      .addCase(updateProfile.fulfilled, (state, action) => {
         state.loading = false;
-        state.error = action.payload;
-      });
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+        state.successMessage =
+          action.payload.message || "Profile updated successfully!";
+      })
+      .addCase(logoutUser.fulfilled, (state) => {
+        state.loading = false;
+        state.user = null;
+        state.token = null;
+        state.error = null;
+        state.successMessage = "Logged out successfully.";
+      })
+      .addMatcher(
+        isPending(loginUser, adminLoginUser, registerUser, updateProfile),
+        (state) => {
+          state.loading = true;
+          state.error = null;
+          state.successMessage = null;
+        }
+      )
+      .addMatcher(
+        isRejected(loginUser, adminLoginUser, registerUser, updateProfile),
+        (state, action) => {
+          state.loading = false;
+          state.error = action.payload;
+        }
+      );
   },
 });
 
-export const { logout, clearAuthError } = authSlice.actions;
+export const {
+  logout,
+  setCredentials,
+  clearAuthError,
+  clearAuthSuccess,
+} = authSlice.actions;
 export default authSlice.reducer;

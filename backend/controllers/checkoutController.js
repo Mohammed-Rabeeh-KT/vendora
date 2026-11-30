@@ -29,7 +29,7 @@ export const processCheckout = async (req, res, next) => {
 
     const result = await Product.updateMany(
       { _id: { $in: uniqueIds }, isSold: false },
-      { $set: { isSold: true } }
+      { $set: { isSold: true, buyer: req.user.id, soldAt: new Date() } }
     );
 
     if (result.modifiedCount !== uniqueIds.length) {

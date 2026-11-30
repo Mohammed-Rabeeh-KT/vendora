@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { logout } from "../auth/authSlice";
+import { logout, logoutUser } from "../auth/authSlice";
 
 const CART_STORAGE_KEY = "vendora_cart";
 
@@ -45,10 +45,15 @@ const cartSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(logout, (state) => {
-      state.items = [];
-      localStorage.removeItem(CART_STORAGE_KEY);
-    });
+    builder
+      .addCase(logout, (state) => {
+        state.items = [];
+        localStorage.removeItem(CART_STORAGE_KEY);
+      })
+      .addCase(logoutUser.fulfilled, (state) => {
+        state.items = [];
+        localStorage.removeItem(CART_STORAGE_KEY);
+      });
   },
 });
 

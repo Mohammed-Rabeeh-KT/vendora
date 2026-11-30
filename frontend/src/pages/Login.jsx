@@ -7,6 +7,7 @@ import {
   registerUser,
   clearAuthError,
 } from "../features/auth/authSlice";
+import PasswordInput from "../components/PasswordInput";
 
 function Login() {
   const [isSignup, setIsSignup] = useState(false);
@@ -116,8 +117,7 @@ function Login() {
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Password
             </label>
-            <input
-              type="password"
+            <PasswordInput
               placeholder="••••••••"
               {...register("password", {
                 required: "Password is required",
@@ -140,8 +140,7 @@ function Login() {
               <label className="block text-sm font-medium text-slate-700 mb-1">
                 Confirm Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 placeholder="••••••••"
                 {...register("confirmPassword", {
                   required: "Please confirm your password",

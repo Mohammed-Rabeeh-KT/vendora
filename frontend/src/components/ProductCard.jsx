@@ -17,25 +17,28 @@ const ProductCard = memo(function ProductCard({
   return (
     <article className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between transition hover:shadow-md">
       <div>
-        <div className="relative h-48 bg-slate-100 overflow-hidden">
+        <Link to={`/products/${product._id}`} className="block relative h-48 bg-slate-100 overflow-hidden">
           <img
             src={imageSrc}
             alt={product.title}
             onError={(e) => {
               e.currentTarget.src = FALLBACK_IMAGE;
             }}
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover transition duration-300 hover:scale-105"
           />
           <span className="absolute top-3 left-3 bg-slate-900/80 text-white text-xs font-medium px-2.5 py-1 rounded-full">
             {product.category}
           </span>
-        </div>
+        </Link>
 
         <div className="p-4">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-semibold text-slate-900 text-lg line-clamp-1">
+            <Link
+              to={`/products/${product._id}`}
+              className="font-semibold text-slate-900 text-lg line-clamp-1 hover:text-indigo-600 transition"
+            >
               {product.title}
-            </h3>
+            </Link>
             <span className="font-bold text-indigo-600 text-lg shrink-0">
               ₹{Number(product.price).toLocaleString('en-IN')}
             </span>

@@ -25,6 +25,7 @@ export default function Products() {
   const dispatch = useDispatch();
   const searchId = useId();
   const categoryId = useId();
+  const sortId = useId();
   const minPriceId = useId();
   const maxPriceId = useId();
 
@@ -92,7 +93,7 @@ export default function Products() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
         <div className="lg:col-span-2">
           <label
             htmlFor={searchId}
@@ -128,6 +129,27 @@ export default function Products() {
                 {cat}
               </option>
             ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={sortId}
+            className="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1"
+          >
+            Sort By
+          </label>
+          <select
+            id={sortId}
+            value={filters.sort}
+            onChange={(e) => handleFilterChange('sort', e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="title_asc">Title: A–Z</option>
           </select>
         </div>
 
