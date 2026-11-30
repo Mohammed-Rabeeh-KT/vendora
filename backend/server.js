@@ -2,6 +2,9 @@ import express from "express"
 import dotenv from "dotenv"
 import cors from "cors"
 import { connectDB } from "./config/db.js"
+import authRoutes from "./routes/authRoutes.js";
+import productRoutes from "./routes/productRoutes.js";
+import checkoutRoutes from "./routes/checkoutRoutes.js";
 import { notFound , errorHandler } from "./middleware/errorMiddleware.js"
 
 dotenv.config()
@@ -17,6 +20,11 @@ app.use(express.json())
 app.get("/api/health" , (req,res) => {
     res.json({ success: true , message : "Vendora API is live!" })
 })
+
+// API Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/checkout", checkoutRoutes);
 
 // Error handling middleware 
 app.use(notFound)
